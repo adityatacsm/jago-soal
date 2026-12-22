@@ -1,0 +1,10 @@
+node_modules/
+data/
+Reference/
+situs/
+.claude/
+.env
+.env.*
+!.env.example
+*.pem
+.DS_Store
