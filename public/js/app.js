@@ -86,17 +86,17 @@ function siapLatihan(id) {
     mulaiAman(() => mulai('latihan', `Latihan ${t.nama}`, susunLatihan(M, id, +f.get('n'), +f.get('l'))));
   };
 }
-const IZIN = 'Bila aktif, gambar coretan, soal, dan jawaban dikirim ke Groq, layanan AI di luar Indonesia. Nama, nomor WhatsApp, dan email tidak dikirim. Jangan menulis nama atau sekolah di kertas coretan.';
+const IZIN = 'Bila aktif, gambar coretan, soal, dan jawaban dikirim ke layanan AI. Jangan menulis data pribadi di kertas coretan.';
 const cekAi = () => api('/api/status').then((s) => { aiAktif = s.ai; aiAda = Boolean(s.ada); });
 /** Tautan undangan …/#kode/XXXX: orang tua menyetujui sekali, lalu kodenya tersimpan. */
 function undangan(kode) {
   history.replaceState(null, '', location.pathname);
   if (!aiAda || aiAktif) return;
-  buka(`<h2>Aktifkan pemeriksa coretan?</h2><p>Untuk orang tua: AI bisa membaca coretan anak dan menunjukkan langkah yang salah.</p><p>${IZIN}</p><div class="kaki"><button class="tb" data-tutup>Tidak sekarang</button><button class="tb utama" id="ya">Saya orang tua, aktifkan</button></div>`);
+  buka(`<h2>Aktifkan pemeriksa coretan?</h2><p>AI bisa membaca coretan anak dan menunjukkan langkah yang salah.</p><p>${IZIN}</p><div class="kaki"><button class="tb" data-tutup>Tidak sekarang</button><button class="tb utama" id="ya">Aktifkan</button></div>`);
   $('#ya').onclick = async () => { try { atur = await api('/api/pengaturan', 'PUT', { ...atur, kode }); await cekAi(); dialog.close(); pesan('Pemeriksa coretan aktif'); } catch (x) { pesan(x.message); } };
 }
 function pengaturan() {
-  buka(`<h2>Pengaturan</h2><form><label>Nama anak<input name="nama" value="${esc(atur.nama)}" autocomplete="off" maxlength="60"></label><label>Nomor WhatsApp orang tua<input name="wa" inputmode="tel" placeholder="0812…" value="${esc(atur.wa)}"></label><label>Email orang tua<input name="email" type="email" value="${esc(atur.email)}"></label>${aiAda ? `<label>Kode akses pemeriksa AI<input name="kode" value="${esc(atur.kode)}" autocomplete="off" autocapitalize="characters" maxlength="40"></label><p>${IZIN}</p>` : ''}<p>Pemeriksa coretan: <b>${aiAktif ? 'aktif' : 'belum aktif'}</b>${aiAktif ? '' : WEB ? (aiAda ? '. Isi kode akses untuk mengaktifkannya.' : '. Coretan disimpan tetapi tidak diperiksa AI.') : '. Cara mengaktifkannya ada di README.'}</p><div class="kaki"><button type="button" class="tb" data-tutup>Batal</button><button class="tb utama">Simpan</button></div></form>`);
+  buka(`<h2>Pengaturan</h2><form><label>Nama anak<input name="nama" value="${esc(atur.nama)}" autocomplete="off" maxlength="60"></label>${aiAda ? `<label>Kode akses pemeriksa AI<input name="kode" value="${esc(atur.kode)}" autocomplete="off" autocapitalize="characters" maxlength="40"></label><p>${IZIN}</p>` : ''}<p>Pemeriksa coretan: <b>${aiAktif ? 'aktif' : 'belum aktif'}</b>${aiAktif ? '' : WEB ? (aiAda ? '. Isi kode akses untuk mengaktifkannya.' : '. Coretan disimpan tetapi tidak diperiksa AI.') : '. Cara mengaktifkannya ada di README.'}</p><div class="kaki"><button type="button" class="tb" data-tutup>Batal</button><button class="tb utama">Simpan</button></div></form>`);
   $('form', dialog).onsubmit = async (e) => {
     e.preventDefault();
     try { atur = await api('/api/pengaturan', 'PUT', Object.fromEntries(new FormData(e.target))); await cekAi(); dialog.close(); pesan('Pengaturan disimpan'); tampil(); } catch (x) { pesan(x.message); }
@@ -271,7 +271,7 @@ async function kirim(h) {
   try { file = await buatPdf(h, atur.nama, namaTopik); } catch (e) { console.error(e); buka('<h2>Kirim hasil</h2><p>PDF gagal dibuat. Coba lagi.</p><div class="kaki"><button class="tb" data-tutup>Tutup</button></div>'); return; }
   if (!dialog.open) return;
   const r = h.ringkas, judul = `Hasil ${h.judul}${atur.nama ? ` - ${atur.nama}` : ''}`, isi = `${judul}\nNilai: ${koma(r.nilai)} (benar ${r.benar} dari ${r.dari} soal)\n${Object.entries(r.jenis).map(([k, n]) => `${JENIS[k].nama}: ${n} soal`).join('\n')}`.trim();
-  const bisa = Boolean(navigator.canShare?.({ files: [file] })), url = URL.createObjectURL(file), wa = (atur.wa ?? '').replace(/^0/, '62');
+  const bisa = Boolean(navigator.canShare?.({ files: [file] })), url = URL.createObjectURL(file);
   const unduh = () => { const a = document.createElement('a'); a.href = url; a.download = file.name; a.click(); };
   buka(`<h2>Kirim hasil</h2><p>${esc(file.name)} (${Math.max(1, Math.round(file.size / 1024))} KB) sudah siap.</p><p>${bisa ? 'Pilih WhatsApp atau Gmail di daftar yang muncul. PDF-nya langsung terlampir.' : 'PDF akan tersimpan di folder Unduhan dulu, lalu lampirkan lewat ikon klip di WhatsApp atau email.'}</p><div class="kaki" style="justify-content:flex-start"><button class="tb utama" data-k="wa">WhatsApp</button><button class="tb utama" data-k="email">Email</button><button class="tb" data-k="simpan">Simpan PDF</button><button class="tb" data-tutup>Tutup</button></div>`);
   dialog.querySelectorAll('[data-k]').forEach((b) => {
@@ -281,8 +281,8 @@ async function kirim(h) {
       if (bisa) { try { await navigator.share({ files: [file], title: judul, text: isi }); } catch (e) { if (e.name !== 'AbortError') { unduh(); pesan('Tidak bisa membagikan langsung. PDF disimpan di Unduhan.'); } } return; }
       unduh();
       const q = encodeURIComponent(isi);
-      if (k === 'wa') window.open(`https://wa.me/${wa}?text=${q}`, '_blank', 'noopener');
-      else location.href = `mailto:${encodeURIComponent(atur.email ?? '')}?subject=${encodeURIComponent(judul)}&body=${q}`;
+      if (k === 'wa') window.open(`https://wa.me/?text=${q}`, '_blank', 'noopener');
+      else location.href = `mailto:?subject=${encodeURIComponent(judul)}&body=${q}`;
     };
   });
   dialog.addEventListener('close', () => setTimeout(() => URL.revokeObjectURL(url), 60_000), { once: true });

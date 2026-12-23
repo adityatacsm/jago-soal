@@ -26,7 +26,7 @@ npm run kunci   # memasang kunci dari .env, lalu menampilkan tautan untuk orang 
 - Bagikan tautan berkode itu hanya kepada orang tua. Tanpa kode, latihan tetap bisa dipakai, tetapi AI tidak aktif.
 - Bila kode bocor, jalankan `npm run kunci -- --kode-baru`. Kode lama langsung tidak berlaku.
 - Jatah gratis Groq (sekitar 50 coretan per hari) dibagi semua anak dan versi rumah. Batas per perangkat diatur lewat `JATAH_PER_ANAK` di `wrangler.jsonc`.
-- Coretan diteruskan ke Groq dan tidak disimpan di Cloudflare. Orang tua diminta persetujuan sebelum AI aktif.
+- Coretan diteruskan ke Groq dan tidak disimpan di Cloudflare. Pemberitahuannya tampil sebelum AI diaktifkan.
 
 ## Menjalankan di komputer sendiri
 
@@ -47,7 +47,7 @@ Di tablet Android:
 1. Sambungkan tablet ke Wi-Fi yang sama dengan komputer.
 2. Buka alamat tablet di Chrome, lengkap dengan `https://`.
 3. Chrome memberi peringatan "Koneksi Anda tidak bersifat pribadi", karena sertifikatnya dibuat oleh komputer sendiri. Pilih **Lanjutan**, lalu **Lanjutkan**.
-4. Isi nama anak, nomor WhatsApp, dan email di **Pengaturan**.
+4. Isi nama anak di **Pengaturan** supaya tampil di laporan PDF.
 
 Komputer harus tetap menyala selama aplikasi dipakai. Bila alamat IP komputer berubah, pakai alamat baru yang tampil di terminal.
 
@@ -92,7 +92,7 @@ Model bawaannya Claude Opus 5.6, yang menyimpan data selama 30 hari.
 
 ### Yang dikirim
 
-Hanya gambar coretan, soal, kunci, dan jawaban. Isi Pengaturan (nama anak, nomor WhatsApp, email) tidak dikirim.
+Hanya gambar coretan, soal, kunci, dan jawaban. Nama anak di Pengaturan tidak dikirim.
 
 ## Penilaian
 

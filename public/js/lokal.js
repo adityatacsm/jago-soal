@@ -31,7 +31,7 @@ export async function apiLokal(url, method = 'GET', isi) {
   if (url === '/api/periksa') return awan(url, await kodeTersimpan(), isi);
   if (url === '/api/pengaturan') {
     if (method === 'GET') return (await toko('atur', 'readonly', (o) => o.get('atur'))) ?? {};
-    const s = (x) => String(x ?? '').slice(0, 120), a = { nama: s(isi.nama), wa: s(isi.wa).replace(/\D/g, ''), email: s(isi.email), kode: s(isi.kode).replace(/[^a-z0-9-]/gi, '').toUpperCase() };
+    const s = (x) => String(x ?? '').slice(0, 120), a = { nama: s(isi.nama), kode: s(isi.kode).replace(/[^a-z0-9-]/gi, '').toUpperCase() };
     if (a.kode && (await awan('/api/status', a.kode)).ai !== true) throw new Error('Kode akses AI tidak cocok.');
     await toko('atur', 'readwrite', (o) => o.put(a, 'atur'));
     return a;

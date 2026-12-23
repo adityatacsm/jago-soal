@@ -49,7 +49,7 @@ async function api(req, res, path) {
     if (m === 'GET') return json(res, 200, await baca(f, {}));
     if (m === 'PUT') {
       const b = await badan(req, 1e4), s = (x) => String(x ?? '').slice(0, 120);
-      const isi = { nama: s(b.nama), wa: s(b.wa).replace(/\D/g, ''), email: s(b.email) };
+      const isi = { nama: s(b.nama) };
       await simpan(f, isi);
       return json(res, 200, isi);
     }
