@@ -1,0 +1,15 @@
+{
+  "name": "jago-soal",
+  "main": "awan/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "build": { "command": "npm run build" },
+  "assets": { "directory": "./situs", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "PEMERIKSA", "class_name": "Pemeriksa" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Pemeriksa"] }],
+  // Groq gratis hanya cukup untuk sekitar 50 coretan per hari, dibagi semua anak.
+  "vars": { "JATAH_PER_ANAK": "10" }
+  // Secret: GROQ_API_KEY dan KODE_AKSES (lihat README)
+}

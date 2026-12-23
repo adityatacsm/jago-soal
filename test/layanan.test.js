@@ -59,6 +59,10 @@ test('Feedback disusun aplikasi dari tanda AI', () => {
   const f = (o, salah = true) => susunFeedback({ ...hasil, ...o }, 'Kunci 6', salah);
   assert.equal(f({}).letak_salah, 'baris ke-2, "= 5". Seharusnya: = 6.');
   assert.equal(f({ seharusnya: '= 77' }).letak_salah, 'baris ke-2, "= 5".'); // angka karangan dibuang
+  // hanya kutipan utuh dari pembahasan yang boleh tampil, bukan susunan angka yang kebetulan mirip
+  const g = (seharusnya) => susunFeedback({ ...hasil, seharusnya }, '4/5 − 1/2 = 3/10\nSisa = 16 kg', true).letak_salah;
+  assert.match(g('4/5 - 1/2'), /Seharusnya: 4\/5 - 1\/2\./);
+  for (const x of ['4/5 x 1/2 = 1/5', 'Kunci jawaban: b. 4/5 x 1/2 = 1/5', '= 1', '6 kg', '5 − 1/2']) assert.doesNotMatch(g(x), /Seharusnya/, x);
   assert.equal(f({ baris: [{ tulis: 'pusing', benar: false }] }).penilaian, 'tidak_cukup');
   const b = { baris: [{ tulis: '= 6', benar: true }] };
   assert.equal(f(b, false).penilaian, 'cara_benar');

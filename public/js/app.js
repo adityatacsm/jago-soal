@@ -13,9 +13,9 @@ const fmt = (s) => esc(s).replace(/\{(?:(\d+) (?=\d))?([^{}/]+)\/([^{}/]+)\}/g, 
 const waktu = (d) => { const h = Math.floor(d / 3600), m = Math.floor(d / 60) % 60, s = d % 60; return [h, m, s].slice(h ? 0 : 1).map((x) => String(x).padStart(2, '0')).join(':'); };
 const tanggal = (t) => new Date(t).toLocaleString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 const koma = (x) => String(x).replace('.', ',');
-let atur = {}, aiAktif = false, bersihkan = () => {};
+let atur = {}, aiAktif = false, aiAda = false, bersihkan = () => {};
 
-const WEB = 'web' in document.documentElement.dataset; // versi GitHub Pages: tanpa server
+const WEB = 'web' in document.documentElement.dataset; // versi web: tanpa server sendiri
 async function api(url, method = 'GET', isi) {
   if (WEB) return apiLokal(url, method, isi);
   const r = await fetch(url, { method, headers: isi ? { 'content-type': 'application/json' } : {}, body: isi && JSON.stringify(isi) }).catch(() => { throw new Error('Tidak tersambung ke komputer. Pastikan server menyala dan Wi-Fi sama.'); });
@@ -86,11 +86,20 @@ function siapLatihan(id) {
     mulaiAman(() => mulai('latihan', `Latihan ${t.nama}`, susunLatihan(M, id, +f.get('n'), +f.get('l'))));
   };
 }
+const IZIN = 'Bila aktif, gambar coretan, soal, dan jawaban dikirim ke Groq, layanan AI di luar Indonesia. Nama, nomor WhatsApp, dan email tidak dikirim. Jangan menulis nama atau sekolah di kertas coretan.';
+const cekAi = () => api('/api/status').then((s) => { aiAktif = s.ai; aiAda = Boolean(s.ada); });
+/** Tautan undangan …/#kode/XXXX: orang tua menyetujui sekali, lalu kodenya tersimpan. */
+function undangan(kode) {
+  history.replaceState(null, '', location.pathname);
+  if (!aiAda || aiAktif) return;
+  buka(`<h2>Aktifkan pemeriksa coretan?</h2><p>Untuk orang tua: AI bisa membaca coretan anak dan menunjukkan langkah yang salah.</p><p>${IZIN}</p><div class="kaki"><button class="tb" data-tutup>Tidak sekarang</button><button class="tb utama" id="ya">Saya orang tua, aktifkan</button></div>`);
+  $('#ya').onclick = async () => { try { atur = await api('/api/pengaturan', 'PUT', { ...atur, kode }); await cekAi(); dialog.close(); pesan('Pemeriksa coretan aktif'); } catch (x) { pesan(x.message); } };
+}
 function pengaturan() {
-  buka(`<h2>Pengaturan</h2><form><label>Nama anak<input name="nama" value="${esc(atur.nama)}" autocomplete="off" maxlength="60"></label><label>Nomor WhatsApp orang tua<input name="wa" inputmode="tel" placeholder="0812…" value="${esc(atur.wa)}"></label><label>Email orang tua<input name="email" type="email" value="${esc(atur.email)}"></label><p>Pemeriksa coretan: <b>${aiAktif ? 'aktif' : 'belum aktif'}</b>${aiAktif ? '' : WEB ? '. Di versi web, coretan disimpan tetapi tidak diperiksa AI. Semua hasil hanya ada di perangkat ini.' : '. Cara mengaktifkannya ada di README.'}</p><div class="kaki"><button type="button" class="tb" data-tutup>Batal</button><button class="tb utama">Simpan</button></div></form>`);
+  buka(`<h2>Pengaturan</h2><form><label>Nama anak<input name="nama" value="${esc(atur.nama)}" autocomplete="off" maxlength="60"></label><label>Nomor WhatsApp orang tua<input name="wa" inputmode="tel" placeholder="0812…" value="${esc(atur.wa)}"></label><label>Email orang tua<input name="email" type="email" value="${esc(atur.email)}"></label>${aiAda ? `<label>Kode akses pemeriksa AI<input name="kode" value="${esc(atur.kode)}" autocomplete="off" autocapitalize="characters" maxlength="40"></label><p>${IZIN}</p>` : ''}<p>Pemeriksa coretan: <b>${aiAktif ? 'aktif' : 'belum aktif'}</b>${aiAktif ? '' : WEB ? (aiAda ? '. Isi kode akses untuk mengaktifkannya.' : '. Coretan disimpan tetapi tidak diperiksa AI.') : '. Cara mengaktifkannya ada di README.'}</p><div class="kaki"><button type="button" class="tb" data-tutup>Batal</button><button class="tb utama">Simpan</button></div></form>`);
   $('form', dialog).onsubmit = async (e) => {
     e.preventDefault();
-    try { atur = await api('/api/pengaturan', 'PUT', Object.fromEntries(new FormData(e.target))); dialog.close(); pesan('Pengaturan disimpan'); tampil(); } catch (x) { pesan(x.message); }
+    try { atur = await api('/api/pengaturan', 'PUT', Object.fromEntries(new FormData(e.target))); await cekAi(); dialog.close(); pesan('Pengaturan disimpan'); tampil(); } catch (x) { pesan(x.message); }
   };
 }
 
@@ -238,7 +247,7 @@ async function hasil(id) {
     const baru = daftar.filter((i) => !antre.has(i));
     baru.forEach((i) => antre.add(i)); baru.forEach(segar);
     const giliran = [...baru];
-    await Promise.all([1, 2, 3].map(async () => { while (giliran.length && aktif) await periksaSatu(giliran.shift()); }));
+    await Promise.all((WEB ? [1] : [1, 2, 3]).map(async () => { while (giliran.length && aktif) await periksaSatu(giliran.shift()); }));
   }
 
   app.innerHTML = `<div id="kepala"></div><div class="lebar"><div class="saring"><h2>Ulasan tiap soal</h2><button class="tb kecil" data-s="semua" aria-pressed="true">Semua</button><button class="tb kecil" data-s="salah" aria-pressed="false">Yang salah saja</button></div><div id="daftar"></div><div style="padding:24px 0 60px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px"><a class="tb" href="#">Ke beranda</a><button class="tb kecil" id="buang">Hapus hasil ini</button></div></div>`;
@@ -283,9 +292,10 @@ async function kirim(h) {
 function tampil() {
   bersihkan(); bersihkan = () => {};
   const [r, id] = location.hash.slice(1).split('/');
+  if (r === 'kode' && id) undangan(decodeURIComponent(id));
   if (r === 'kerja') kerjakan(); else if (r === 'hasil' && id) hasil(id); else beranda();
   if (r !== 'kerja') scrollTo(0, 0);
 }
 addEventListener('hashchange', tampil);
-await Promise.all([api('/api/status').then((s) => { aiAktif = s.ai; }), api('/api/pengaturan').then((p) => { atur = p; })]).catch((e) => pesan(e.message));
+await Promise.all([cekAi(), api('/api/pengaturan').then((p) => { atur = p; })]).catch((e) => pesan(e.message));
 tampil();

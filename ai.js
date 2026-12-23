@@ -2,8 +2,6 @@
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import Anthropic from '@anthropic-ai/sdk';
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import { layanan, tanya } from './layanan.js';
 
@@ -83,13 +81,19 @@ const SARAN = {
   baca: 'Baca lagi apa yang ditanyakan soal, lalu cocokkan dengan jawaban akhirmu.',
   tidak_ada: 'Bandingkan baris itu dengan langkah penyelesaian.',
 };
-const angka = (s) => (s.match(/\d+(?:[.,]\d+)*/g) ?? []).map((x) => x.replace(/\.(?=\d{3}(?!\d))/g, '').replace('.', ','));
 
 // Pecahan kadang ditulis sebagai kode LaTeX: ubah ke tulisan biasa.
 export const polosLatex = (s) => s.replace(/\\stackrel\{[^{}]*\}/g, '').replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, '$1/$2').replace(/\\times/g, '×').replace(/\\div/g, '÷').replace(/\\(?:right)?arrow|\\to\b/g, '→').replace(/[\\${}]/g, '').replace(/\s+/g, ' ').trim();
 
 // jawabanSalah: true/false untuk pilihan ganda, undefined untuk uraian (belum pasti).
-export function susunFeedback(t, teks, jawabanSalah) {
+const rata = (x) => x.toLowerCase().replace(/[−–]/g, '-').replace(/[x*]/g, '×').replace(/[÷]/g, ':').replace(/\s+/g, '');
+function adaDi(s, acuan) {
+  const a = rata(acuan), b = rata(s).replace(/^=/, ''), angka = /[\d.,/]/;
+  for (let i = a.indexOf(b); b && i >= 0; i = a.indexOf(b, i + 1)) if (!(angka.test(b[0]) && angka.test(a[i - 1] ?? '')) && !/^[.,/]?\d/.test(a.slice(i + b.length))) return true;
+  return false;
+}
+/** acuan: kunci dan pembahasan soal, tanpa pilihan jawaban yang salah. */
+export function susunFeedback(t, acuan, jawabanSalah) {
   const n = t.baris.findIndex((b) => !b.benar), tulis = t.baris.map((b) => polosLatex(b.tulis));
   const h = { terbaca: tulis.join('\n'), kotak: null, jenis: 'tidak_ada', penilaian: 'cara_benar', pujian: '', letak_salah: '', perbaikan: '', skor_uraian: t.skor_uraian };
   // Tanpa satu pun baris berisi hitungan, letak salahnya tidak bisa ditunjuk.
@@ -100,9 +104,9 @@ export function susunFeedback(t, teks, jawabanSalah) {
   }
   // Jawaban benar tetapi AI menandai baris salah: biasanya AI salah baca, jadi jangan menyalahkan anak.
   if (jawabanSalah === false) return { ...h, penilaian: 'tidak_cukup', perbaikan: `Jawabanmu sudah benar. AI ragu membaca baris ke-${n + 1}, jadi cocokkan sendiri coretanmu dengan langkah penyelesaian.` };
-  // Angka yang tidak ada di soal, kunci, atau pembahasan berarti karangan: jangan ditampilkan.
-  const boleh = new Set(angka(teks)), s = polosLatex(t.seharusnya).replace(/^\s*[A-D][.)]\s+|\s*\([A-D]\)/g, '').trim().replace(/[.\s]+$/, '');
-  const pas = s && s.length <= 80 && s !== tulis[n] && angka(s).every((a) => boleh.has(a));
+  // "Seharusnya" dari AI bisa karangan. Tampilkan hanya bila persis ada di kunci atau pembahasan.
+  const s = polosLatex(t.seharusnya).replace(/^\s*[A-D][.)]\s+/, '').trim().replace(/[.\s]+$/, '');
+  const pas = /\d/.test(s) && s.length <= 80 && s !== tulis[n] && adaDi(s, acuan);
   return {
     ...h, penilaian: 'ada_kesalahan', jenis: t.jenis,
     pujian: n > 0 ? 'Baris sebelum ini sudah benar.' : '',
@@ -111,11 +115,13 @@ export function susunFeedback(t, teks, jawabanSalah) {
   };
 }
 
-async function lewatLayanan(teks, gambar, jawabanSalah) {
-  try { return susunFeedback(await tanya({ sistem: SISTEM_TANDA, teks, gambar, skema: Tanda }), teks, jawabanSalah); } catch (e) { throw e.untukSiswa ? new AiGagal(e.message) : e; }
+async function lewatLayanan(teks, gambar, jawabanSalah, acuan) {
+  try { return susunFeedback(await tanya({ sistem: SISTEM_TANDA, teks, gambar, skema: Tanda }), acuan, jawabanSalah); } catch (e) { throw e.untukSiswa ? new AiGagal(e.message) : e; }
 }
 
 async function lewatClaude(teks, gambar) {
+  // Dimuat hanya bila dipakai, supaya versi Cloudflare tetap ringan.
+  const [{ default: Anthropic }, { betaZodOutputFormat }] = await Promise.all([import('@anthropic-ai/sdk'), import('@anthropic-ai/sdk/helpers/beta/zod')]);
   client ??= new Anthropic({ timeout: 120_000 });
   let r;
   try {
@@ -162,7 +168,7 @@ export async function periksa({ soal, jawaban, gambar }) {
     gambar ? `Gambar di atas adalah coretan siswa, berukuran ${gambar.w} x ${gambar.h} piksel. Koordinat kotak memakai piksel gambar ini, titik (0,0) di kiri atas.` : 'Siswa tidak membuat coretan.',
   ].filter(Boolean).join('\n\n');
 
-  const h = layanan() ? await lewatLayanan(teks, gambar, soal.tipe === 'pg' ? !String(jawaban).startsWith('ABCD'[soal.kunci]) : undefined) : await lewatClaude(teks, gambar);
+  const h = layanan() ? await lewatLayanan(teks, gambar, soal.tipe === 'pg' ? !String(jawaban).startsWith('ABCD'[soal.kunci]) : undefined, [soal.opsi?.[soal.kunci]?.t, ...(soal.kunciBagian ?? []), ...soal.langkah].filter(Boolean).map(polos).join('\n')) : await lewatClaude(teks, gambar);
   h.skor_uraian = Math.round(Math.min(20, Math.max(0, h.skor_uraian)));
   // Simpan kotak sebagai pecahan ukuran gambar supaya pas di ukuran tampilan apa pun.
   if (h.jenis !== 'tidak_ada' && h.letak_salah.trim()) h.penilaian = 'ada_kesalahan';

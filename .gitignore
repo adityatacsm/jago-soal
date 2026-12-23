@@ -8,3 +8,5 @@ situs/
 !.env.example
 *.pem
 .DS_Store
+.dev.vars*
+.wrangler/

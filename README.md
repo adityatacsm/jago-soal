@@ -6,9 +6,27 @@ Aplikasi latihan ujian untuk siswa kelas 6 SD: simulasi ujian, latihan per mater
 
 https://adityatacsm.github.io/jago-soal/
 
-Versi web berjalan sepenuhnya di browser: tanpa akun, dan jawaban, coretan, serta Pengaturan hanya tersimpan di perangkat itu. Menghapus data browser ikut menghapus hasilnya. Pemeriksa coretan (AI) tidak tersedia di versi web, karena kunci API tidak boleh ditaruh di situs publik.
+Versi web berjalan sepenuhnya di browser: tanpa akun, dan jawaban, coretan, serta Pengaturan hanya tersimpan di perangkat itu. Menghapus data browser ikut menghapus hasilnya. Pemeriksa coretan (AI) tidak tersedia di alamat ini, karena GitHub Pages hanya menyajikan berkas dan tidak punya tempat rahasia untuk kunci API. Untuk itu ada versi Cloudflare di bawah.
 
 Situs diperbarui otomatis setiap ada perubahan di cabang `main`.
+
+## Versi web dengan pemeriksa coretan (Cloudflare)
+
+https://jagosoal.pages.dev
+
+Situsnya sama (`laman/`), ditambah server kecil (`awan/worker.js`) yang menyimpan kunci Groq dan meneruskan coretan. Browser tidak pernah menerima kuncinya. Perlu akun Cloudflare (paket gratis cukup).
+
+```bash
+npx wrangler@4.177.0 login
+npx wrangler@4.177.0 pages project create jagosoal --production-branch main --force   # sekali saja
+npm run awan    # menerbitkan server dan situs
+npm run kunci   # memasang kunci dari .env, lalu menampilkan tautan untuk orang tua
+```
+
+- Bagikan tautan berkode itu hanya kepada orang tua. Tanpa kode, latihan tetap bisa dipakai, tetapi AI tidak aktif.
+- Bila kode bocor, jalankan `npm run kunci -- --kode-baru`. Kode lama langsung tidak berlaku.
+- Jatah gratis Groq (sekitar 50 coretan per hari) dibagi semua anak dan versi rumah. Batas per perangkat diatur lewat `JATAH_PER_ANAK` di `wrangler.jsonc`.
+- Coretan diteruskan ke Groq dan tidak disimpan di Cloudflare. Orang tua diminta persetujuan sebelum AI aktif.
 
 ## Menjalankan di komputer sendiri
 

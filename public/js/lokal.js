@@ -1,4 +1,5 @@
-// Pengganti server untuk versi web (GitHub Pages): semua data disimpan di browser perangkat ini.
+// Pengganti server untuk versi web: semua data disimpan di browser perangkat ini.
+// Hanya pemeriksaan coretan yang dikirim ke server Cloudflare, dan hanya bila kode aksesnya diisi.
 const db = () => new Promise((ya, tidak) => {
   const r = indexedDB.open('jagosoal', 1);
   r.onupgradeneeded = () => { r.result.createObjectStore('hasil', { keyPath: 'id' }); r.result.createObjectStore('atur'); };
@@ -15,11 +16,23 @@ async function toko(nama, mode, fn) {
   } catch (e) { buka = null; console.error(e); throw new Error('Data tidak bisa disimpan di perangkat ini. Jangan pakai mode penyamaran, dan pastikan memori masih cukup.'); }
 }
 
+const alat = () => { let a = localStorage.getItem('jagosoal:alat'); if (!a) localStorage.setItem('jagosoal:alat', a = crypto.randomUUID()); return a; };
+async function awan(url, kode, isi) {
+  const r = await fetch(url, { method: isi ? 'POST' : 'GET', cache: 'no-store', headers: { 'x-kode': kode ?? '', 'x-alat': alat(), ...(isi && { 'content-type': 'application/json' }) }, body: isi && JSON.stringify(isi) }).catch(() => { throw new Error('Tidak ada sambungan internet. Coba lagi.'); });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.pesan || 'Ada gangguan. Coba lagi.');
+  return j;
+}
+const kodeTersimpan = async () => (await toko('atur', 'readonly', (o) => o.get('atur')))?.kode;
+
 export async function apiLokal(url, method = 'GET', isi) {
-  if (url === '/api/status') return { ai: false };
+  // Di GitHub Pages alamat ini tidak ada, jadi pemeriksa AI dianggap tidak tersedia.
+  if (url === '/api/status') { const j = await awan(url, await kodeTersimpan()).catch(() => ({})); return { ai: j.ai === true, ada: j.ada === true }; }
+  if (url === '/api/periksa') return awan(url, await kodeTersimpan(), isi);
   if (url === '/api/pengaturan') {
     if (method === 'GET') return (await toko('atur', 'readonly', (o) => o.get('atur'))) ?? {};
-    const s = (x) => String(x ?? '').slice(0, 120), a = { nama: s(isi.nama), wa: s(isi.wa).replace(/\D/g, ''), email: s(isi.email) };
+    const s = (x) => String(x ?? '').slice(0, 120), a = { nama: s(isi.nama), wa: s(isi.wa).replace(/\D/g, ''), email: s(isi.email), kode: s(isi.kode).replace(/[^a-z0-9-]/gi, '').toUpperCase() };
+    if (a.kode && (await awan('/api/status', a.kode)).ai !== true) throw new Error('Kode akses AI tidak cocok.');
     await toko('atur', 'readwrite', (o) => o.put(a, 'atur'));
     return a;
   }

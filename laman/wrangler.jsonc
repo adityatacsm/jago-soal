@@ -1,0 +1,7 @@
+{
+  // Alamat untuk orang tua: https://jagosoal.pages.dev. Permintaan /api/* diteruskan ke Worker jago-soal (awan/).
+  "name": "jagosoal",
+  "pages_build_output_dir": "../situs",
+  "compatibility_date": "2026-12-01",
+  "services": [{ "binding": "SERVER", "service": "jago-soal" }]
+}
